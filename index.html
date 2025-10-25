@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Трекер КБЖУ та Води</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <style>
+        /* ОСНОВНІ СТИЛІ */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f0f4f8;
+            color: #333;
+            padding-bottom: 80px; /* Місце для кнопки */
+        }
+        .container {
+            padding: 15px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            color: #007aff;
+            margin-top: 10px;
+        }
+
+        /* КАРТКИ */
+        .card {
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+        .nutrient-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+        }
+        .nutrient-row span:last-child {
+            font-weight: bold;
+        }
+        /* Новий стиль для рядка "Залишилось" */
+        .nutrient-row-sub {
+            display: flex;
+            justify-content: flex-end; /* Вирівнювання по правому краю */
+            font-size: 0.9em;
+            color: #666;
+            margin-top: -5px;
+            padding-bottom: 8px;
+            font-weight: 500;
+        }
+
+
+        /* ТРЕКЕР ВОДИ */
+        .water-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            padding: 10px 0;
+        }
+        .bottle-container {
+            width: 80px;
+            height: 200px;
+            border: 4px solid #007aff;
+            border-radius: 15px;
+            position: relative;
+            overflow: hidden;
+            background-color: #e6f0ff;
+            margin: 10px 0;
+        }
+        #water-fill {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background-color: #3498db;
+            transition: height 0.4s ease-in-out;
+        }
+        .water-controls button {
+            background-color: transparent;
+            border: none;
+            font-size: 30px;
+            cursor: pointer;
+            margin: 0 15px;
+            color: #007aff;
+        }
+
+        /* ФОРМА ДОДАВАННЯ */
+        #add-food-form {
+            padding-top: 20px;
+            border-top: 1px solid #ddd;
+        }
+        input[type="text"], input[type="number"] {
+            width: calc(100% - 20px);
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            box-sizing: border-box;
+        }
+        #add-food-form button {
+            width: 100%;
+            padding: 12px;
+            background-color: #34c759; /* Колір Apple Green */
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        #add-food-form button:hover {
+            background-color: #2da44e;
+        }
+        
+        /* СПИСОК ПРОДУКТІВ */
+        #food-list p {
+            background-color: #f7f7f7;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            position: relative;
+        }
+        #food-list .delete-btn {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: red;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* ПЛАВАЮЧА КНОПКА */
+        .fab-container {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+        }
+        .fab-container button {
+            background-color: #ff9500; /* Колір Apple Orange */
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            font-size: 24px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            cursor: pointer;
+        }
+        
+        .hidden {
+            display: none;
+        }
+         /* СТИЛІ ДЛЯ АВТОЗАПОВНЕННЯ */
+         #autocomplete-suggestions {
+            position: absolute;
+            border: 1px solid #ddd;
+            border-top: none;
+            z-index: 99;
+            top: 100%; /* Розмістити прямо під полем вводу */
+            left: 0;
+            right: 0;
+            max-height: 150px;
+            overflow-y: auto;
+            background-color: white;
+            border-radius: 0 0 8px 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .suggestion-item {
+            padding: 10px;
+            cursor: pointer;
+        }
+        .suggestion-item:hover {
+            background-color: #f1f1f1;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>📊 Мій Трекер</h1>
+
+        <div class="card">
+            <h2>Твій сьогоднішній план</h2>
+            <div class="nutrient-row">
+                <span>🔥 Калорії (ккал)</span>
+                <span id="calories-display">0 / 2960</span>
+            </div>
+            <div class="nutrient-row-sub">
+                <span id="calories-remaining">Залишилось: 2960</span>
+            </div>
+            <div class="nutrient-row">
+                <span>🥩 Білки (г)</span>
+                <span id="protein-display">0 / 115</span>
+            </div>
+            <div class="nutrient-row-sub">
+                <span id="protein-remaining">Залишилось: 115</span>
+            </div>
+            <div class="nutrient-row">
+                <span>🥑 Жири (г)</span>
+                <span id="fat-display">0 / 58</span>
+            </div>
+            <div class="nutrient-row-sub">
+                <span id="fat-remaining">Залишилось: 58</span>
+            </div>
+            <div class="nutrient-row">
+                <span>🍞 Вуглеводи (г)</span>
+                <span id="carbs-display">0 / 495</span>
+            </div>
+            <div class="nutrient-row-sub">
+                <span id="carbs-remaining">Залишилось: 495</span>
+            </div>
+        </div>
+
+        <div class="card water-section">
+            <h2>💧 Вода (4 Літри)</h2>
+            <p>Випито: <span id="current-ml">0</span> мл (<span id="current-bottles">0</span> з 8 пляшок)</p>
+
+            <div class="bottle-container">
+                <div id="water-fill"></div>
+            </div>
+            
+            <div class="water-controls">
+                <button onclick="changeWater(-1)">➖</button>
+                <button onclick="changeWater(1)">➕</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Список продуктів</h2>
+            <div id="food-list">
+                <p id="no-food-msg">Продукти ще не додані.</p>
+            </div>
+        </div>
+
+        <div class="card hidden" id="add-food-card">
+            <h2>Додати новий продукт</h2>
+            <form id="add-food-form">
+                <div style="position: relative;">
+                    <input type="text" id="food-name" placeholder="Назва (напр., Йогурт Актимель)" required autocomplete="off">
+                    <div id="autocomplete-suggestions"></div>
+                </div>
+                <input type="number" id="food-protein" placeholder="Білки (г)" min="0" step="0.1" required>
+                <input type="number" id="food-fat" placeholder="Жири (г)" min="0" step="0.1" required>
+                <input type="number" id="food-carbs" placeholder="Вуглеводи (г)" min="0" step="0.1" required>
+                <input type="number" id="food-calories" placeholder="Калорії (ккал)" min="0" step="1" required>
+                
+                <button type="submit">Зберегти та додати</button>
+                <button type="button" onclick="toggleAddFoodForm()" style="margin-top: 10px; background-color: #ccc; color: #333;">Скасувати</button>
+            </form>
+        </div>
+
+    </div>
+
+    <div class="fab-container">
+        <button onclick="toggleAddFoodForm()" id="fab-button">➕</button>
+    </div>
+
+
+    <script>
+        // --- ЗМІННІ І НАЛАШТУВАННЯ ---
+        const MAX_BOTTLES = 8;
+        const BOTTLE_ML = 500;
+        const BOTTLE_HEIGHT_PX = 200; 
+
+        // Ваші денні цілі
+        const dailyGoals = {
+            calories: 2960,
+            protein: 115,
+            fat: 58,
+            carbs: 495
+        };
+
+        let consumedItems = [];
+        let waterBottles = 0;
+        let foodDatabase = [];
+
+        // --- ФУНКЦІЇ ЗБЕРЕЖЕННЯ/ЗАВАНТАЖЕННЯ ДАНИХ (LocalStorage) ---
+
+        function saveData() {
+            localStorage.setItem('consumedItems', JSON.stringify(consumedItems));
+            localStorage.setItem('waterBottles', waterBottles);
+            localStorage.setItem('foodDatabase', JSON.stringify(foodDatabase));
+        }
+
+        function loadData() {
+            const savedItems = localStorage.getItem('consumedItems');
+            const savedWater = localStorage.getItem('waterBottles');
+            const savedDb = localStorage.getItem('foodDatabase');
+            
+            if (savedItems) consumedItems = JSON.parse(savedItems);
+            if (savedWater) waterBottles = parseInt(savedWater);
+            if (savedDb) foodDatabase = JSON.parse(savedDb);
+        }
+
+        // --- ЛОГІКА КБЖУ ---
+
+        function calculateTotals() {
+            let totalC = 0, totalP = 0, totalF = 0, totalCb = 0;
+            
+            consumedItems.forEach(item => {
+                totalC += item.calories;
+                totalP += item.protein;
+                totalF += item.fat;
+                totalCb += item.carbs;
+            });
+
+            // Розраховуємо залишок
+            const remainingC = dailyGoals.calories - totalC;
+            const remainingP = dailyGoals.protein - totalP;
+            const remainingF = dailyGoals.fat - totalF;
+            const remainingCb = dailyGoals.carbs - totalCb;
+
+            // Функція-помічник для оновлення тексту та кольору
+            const updateNutrientUI = (type, consumed, remaining) => {
+                const displayEl = document.getElementById(`${type}-display`);
+                const remainingEl = document.getElementById(`${type}-remaining`);
+                const goal = dailyGoals[type];
+                
+                const consumedFormatted = (type === 'calories') ? consumed.toFixed(0) : consumed.toFixed(1);
+                const remainingFormatted = (type === 'calories') ? remaining.toFixed(0) : remaining.toFixed(1);
+
+                displayEl.textContent = `${consumedFormatted} / ${goal}`;
+                remainingEl.textContent = `Залишилось: ${remainingFormatted}`;
+                remainingEl.style.color = remaining < 0 ? '#ff3b30' : '#666'; // Apple red
+            };
+
+            // Оновлюємо всі показники
+            updateNutrientUI('calories', totalC, remainingC);
+            updateNutrientUI('protein', totalP, remainingP);
+            updateNutrientUI('fat', totalF, remainingF);
+            updateNutrientUI('carbs', totalCb, remainingCb);
+        }
+
+        function renderFoodList() {
+            const listElement = document.getElementById('food-list');
+            listElement.innerHTML = '';
+            
+            if (consumedItems.length === 0) {
+                listElement.innerHTML = '<p id="no-food-msg">Продукти ще не додані.</p>';
+                return;
+            }
+
+            consumedItems.forEach((item, index) => {
+                const p = document.createElement('p');
+                p.innerHTML = `
+                    <b>${item.name}</b><br>
+                    К: ${item.calories.toFixed(0)} | Б: ${item.protein.toFixed(1)} | Ж: ${item.fat.toFixed(1)} | В: ${item.carbs.toFixed(1)}
+                    <button class="delete-btn" onclick="deleteFoodItem(${index})">❌</button>
+                `;
+                listElement.appendChild(p);
+            });
+        }
+
+        function deleteFoodItem(index) {
+            if (confirm("Видалити цей продукт?")) {
+                consumedItems.splice(index, 1);
+                updateAllUI();
+            }
+        }
+
+
+        // --- ЛОГІКА ДОДАВАННЯ ПРОДУКТУ ---
+
+        document.getElementById('add-food-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('food-name').value;
+            const protein = parseFloat(document.getElementById('food-protein').value);
+            const fat = parseFloat(document.getElementById('food-fat').value);
+            const carbs = parseFloat(document.getElementById('food-carbs').value);
+            const calories = parseFloat(document.getElementById('food-calories').value);
+            
+            const newItem = { name, protein, fat, carbs, calories };
+            
+            updateFoodDatabase(newItem);
+            consumedItems.push(newItem);
+            
+            e.target.reset();
+            toggleAddFoodForm();
+            updateAllUI();
+        });
+
+        function updateFoodDatabase(newItem) {
+            const trimmedName = newItem.name.trim().toLowerCase();
+            if (trimmedName === '') return;
+            const existingIndex = foodDatabase.findIndex(item => item.name.trim().toLowerCase() === trimmedName);
+            if (existingIndex === -1) {
+                foodDatabase.push(newItem);
+            }
+        }
+        
+        function toggleAddFoodForm() {
+            const card = document.getElementById('add-food-card');
+            const fab = document.getElementById('fab-button');
+            
+            if (card.classList.contains('hidden')) {
+                card.classList.remove('hidden');
+                fab.textContent = '✖';
+                card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+                card.classList.add('hidden');
+                fab.textContent = '➕';
+            }
+        }
+
+
+        // --- ЛОГІКА ВОДИ ---
+
+        function updateWaterUI() {
+            const fillElement = document.getElementById('water-fill');
+            const bottlesElement = document.getElementById('current-bottles');
+            const mlElement = document.getElementById('current-ml');
+            const fillPercentage = waterBottles / MAX_BOTTLES;
+            const newHeight = BOTTLE_HEIGHT_PX * fillPercentage;
+
+            fillElement.style.height = `${newHeight}px`;
+            bottlesElement.textContent = waterBottles;
+            mlElement.textContent = waterBottles * BOTTLE_ML;
+        }
+
+        function changeWater(change) {
+            let newAmount = waterBottles + change;
+            if (newAmount >= 0 && newAmount <= MAX_BOTTLES) {
+                waterBottles = newAmount;
+                updateAllUI();
+            }
+        }
+
+        // --- ЛОГІКА АВТОЗАПОВНЕННЯ ---
+        const foodNameInput = document.getElementById('food-name');
+        const suggestionsContainer = document.getElementById('autocomplete-suggestions');
+
+        foodNameInput.addEventListener('input', () => {
+            const query = foodNameInput.value.toLowerCase().trim();
+            if (query.length < 1) {
+                suggestionsContainer.innerHTML = '';
+                suggestionsContainer.style.display = 'none';
+                return;
+            }
+            const filteredSuggestions = foodDatabase.filter(item =>
+                item.name.toLowerCase().includes(query)
+            );
+            displaySuggestions(filteredSuggestions);
+        });
+
+        function displaySuggestions(suggestions) {
+            suggestionsContainer.innerHTML = '';
+            if (suggestions.length === 0) {
+                suggestionsContainer.style.display = 'none';
+                return;
+            }
+            suggestions.forEach(item => {
+                const suggestionEl = document.createElement('div');
+                suggestionEl.classList.add('suggestion-item');
+                suggestionEl.textContent = item.name;
+                suggestionEl.addEventListener('click', () => {
+                    document.getElementById('food-name').value = item.name;
+                    document.getElementById('food-protein').value = item.protein;
+                    document.getElementById('food-fat').value = item.fat;
+                    document.getElementById('food-carbs').value = item.carbs;
+                    document.getElementById('food-calories').value = item.calories;
+                    suggestionsContainer.innerHTML = '';
+                    suggestionsContainer.style.display = 'none';
+                });
+                suggestionsContainer.appendChild(suggestionEl);
+            });
+            suggestionsContainer.style.display = 'block';
+        }
+        
+        document.addEventListener('click', (e) => {
+            if (!foodNameInput.contains(e.target)) {
+                suggestionsContainer.innerHTML = '';
+                suggestionsContainer.style.display = 'none';
+            }
+        });
+
+        // --- ГОЛОВНА ФУНКЦІЯ ОНОВЛЕННЯ ---
+
+        function updateAllUI() {
+            saveData();
+            calculateTotals();
+            renderFoodList();
+            updateWaterUI();
+        }
+
+        // --- ЗАПУСК ---
+        window.onload = function() {
+            loadData();
+            updateAllUI();
+        };
+
+    </script>
+</body>
+</html>
